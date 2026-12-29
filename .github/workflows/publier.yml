@@ -1,0 +1,27 @@
+# Pousser une étiquette « v0.5.0 » compile Kiloctane et publie la version, que l'application propose ensuite.
+name: Publier
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  publier:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: L'étiquette et Cargo.toml doivent donner la même version
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -Fqx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: cargo test --locked --profile essai -- update:: search:: remove:: clean:: win:: scan:: ocr:: measures::tests::trous courbe
+      - run: cargo build --locked --release
+      - name: Publier
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" target/release/kiloctane.exe --title "Kiloctane ${GITHUB_REF_NAME#v}" --notes-file NOUVEAUTES.md

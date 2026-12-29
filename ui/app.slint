@@ -1,0 +1,1731 @@
+import { ListView, ScrollView, TextEdit } from "std-widgets.slint";
+import { T, Texte, Chiffre, Bouton, Regle, Interrupteur, Entete, Compteur, Anneau, Curseur, Icone, Panneau, Filet, Touche, Onglets, Plein, Etat, Champ } from "base.slint";
+export { T }
+
+export struct Paire { cle: string, valeur: string }
+export struct Constat { niveau: int, titre: string, conseil: string, masquable: bool }
+export struct Disque {
+    modele: string, sous: string, niveau: int, verdict: string,
+    vie: int, temp: string, heures: string, details: [Paire], ouvert: bool,
+}
+export struct Volume { lettre: string, nom: string, utilise: string, libre: string, part: float, plein: bool }
+export struct Element { id: int, nom: string, taille: string, info: string, part: float, dossier: bool, nature: int }
+export struct Part { nom: string, taille: string, part: float, nature: int }
+export struct Copie { groupe: bool, id: int, nom: string, info: string, nature: int }
+export struct Logiciel { nom: string, editeur: string, taille: string, date: string, part: float }
+export struct Case { id: int, x: length, y: length, l: length, h: length, nom: string, taille: string, part: float, dossier: bool, dedans: bool, nature: int }
+export struct Programme { nom: string, role: string, cpu: string, mem: string, nombre: string, part: float, arretable: bool }
+export struct Lancement { nom: string, editeur: string, commande: string, actif: bool, verrou: bool }
+export struct Menage {
+    nom: string, note: string, taille: string, coche: bool, verrou: bool, part: float,
+    quoi: string, apres: string, sans-risque: bool, lieux: [Paire], ouvert: bool,
+}
+
+export struct Mesure { cle: string, titre: bool, nom: string, maintenant: string, mini: string, maxi: string }
+export struct Trouve { nom: string, dossier: string, taille: string, date: string, est-dossier: bool, nature: int }
+export struct Suspect { niveau: int, nom: string, chemin: string, raisons: string }
+export struct Echange { lettre: string, taille: string, note: string, possible: bool }
+
+export global App {
+    in-out property <int> page;
+    in property <bool> admin;
+    in property <bool> installe;
+    in-out property <string> message;
+    callback ouvrir-page(int);
+    callback relancer-admin();
+    callback installer();
+
+    // Demande de confirmation
+    in-out property <bool> demande;
+    in property <string> demande-titre;
+    in property <string> demande-texte;
+    in property <string> demande-action;
+    in property <string> demande-autre; // second choix, vide s'il n'y en a pas
+    callback confirmer();
+    callback confirmer-autre();
+
+    in property <bool> bilan-en-cours: true;
+    in property <string> verdict;
+    in property <int> verdict-niveau;
+    in property <string> verdict-detail;
+    in property <[Constat]> constats;
+    in property <[Disque]> disques;
+    in property <[Paire]> machine;
+    callback refaire-bilan();
+    callback deplier(int);
+    in property <int> masques;
+    callback masquer(int);
+    callback reafficher();
+
+    in property <[Volume]> volumes;
+    in property <bool> analyse;
+    in property <float> avancement;
+    in property <string> avancement-texte;
+    in property <bool> resultat;
+    in property <string> resume;
+    in property <string> chemin;
+    in property <bool> a-la-racine;
+    in-out property <int> vue; // 0 dossiers, 1 gros fichiers, 2 doublons
+    in property <[Part]> parts;
+    in property <[Copie]> copies;
+    in property <bool> doublons-en-cours;
+    in property <float> doublons-avance;
+    in property <string> doublons-texte;
+    callback jeter-copie(int);
+    callback annuler-doublons();
+    in property <[Element]> elements;
+    in property <[Case]> cases;
+    in-out property <int> choisi: -1;
+    in property <string> choisi-chemin;
+    callback analyser(int);
+    callback annuler();
+    callback entrer(int);
+    callback remonter();
+    callback changer-vue(int);
+    callback montrer();
+    callback carte(length, length);
+    callback autre-disque();
+    in property <bool> supprimable;
+    in property <bool> suppression;
+    callback supprimer();
+
+    in property <float> cpu;
+    in property <float> ram;
+    in property <float> gpu: -1;
+    in property <string> cpu-texte: "–";
+    in property <string> ram-texte: "–";
+    in property <string> cpu-detail;
+    in property <string> ram-detail;
+    in property <string> gpu-texte: "–";
+    in property <string> gpu-detail;
+    in-out property <bool> par-cpu;
+    in property <[Programme]> programmes;
+    callback trier(bool);
+    callback arreter(string);
+
+    in property <[Lancement]> lancements;
+    in property <string> lancements-resume;
+    callback basculer-lancement(int);
+
+    in property <[Menage]> menages;
+    in property <bool> menage-en-cours;
+    in property <string> menage-total;
+    in property <bool> menage-possible;
+    callback cocher(int);
+    callback expliquer(int);
+
+    in property <[Logiciel]> logiciels;
+    in property <string> logiciels-resume;
+    callback lister-logiciels();
+    callback desinstaller(int);
+
+    in property <int> theme;
+    in property <int> visibilite: 25;
+    in property <bool> adoucir: true;
+    in property <bool> a-image;
+    in property <image> image;
+    in property <float> image-clarte: 0.5;
+    in property <string> image-nom;
+    in property <[bool]> widget-lignes: [true, true, true];
+    in property <int> widget-opacite: 100;
+    in property <bool> capteur; // la sonde de température est installée
+    in property <bool> capteur-occupe;
+    in property <bool> capteur-lu: true; // une température arrive, quelle que soit la source
+    in property <string> capteur-etat;
+    callback choisir-theme(int);
+    callback choisir-accent(int);
+    callback choisir-image();
+    callback fond-windows();
+    callback retirer-image();
+    callback regler-visibilite(int);
+    callback basculer-adoucir();
+    callback basculer-ligne(int);
+    callback regler-opacite(int);
+    callback basculer-capteur();
+
+    callback ouvrir-widget();
+    in property <bool> widget-auto;
+    callback basculer-widget-auto();
+    callback nettoyer();
+
+    in property <[Echange]> echanges;
+    in property <bool> echange-efface;
+    in property <bool> echange-change;
+    callback reduire-echange(int);
+    callback retablir-echange();
+    callback effacer-echange();
+
+    in property <bool> mineurs-en-cours;
+    in property <string> mineurs-titre: "Mineurs crypto";
+    in property <string> mineurs-detail: "Cherche un programme qui utiliserait ce PC pour miner à votre insu";
+    in property <[Suspect]> suspects;
+    callback chercher-mineurs();
+    callback arreter-suspect(int);
+    callback montrer-suspect(int);
+
+    in property <bool> debit-en-cours;
+    in property <string> debit-texte: "Mesure la vitesse de téléchargement et d'envoi pendant 20 secondes. Consomme jusqu'à 1 Go par tranche de 500 Mb/s.";
+    in property <float> debit-aiguille;
+    in property <string> debit-centre: "–";
+    in property <bool> debit-envoi; // sens affiché par le compteur
+    in property <string> debit-descend: "–";
+    in property <string> debit-monte: "–";
+    in property <string> debit-ping: "–";
+    callback mesurer-debit();
+
+    in property <bool> ping-actif;
+    in property <string> ping-verdict: "Lancer le test, puis jouer ou naviguer normalement pendant une minute";
+    in property <[string]> ping-box: ["–", "–", "–", "–"];
+    in property <[string]> ping-net: ["–", "–", "–", "–"];
+    in property <[float]> ping-courbe;
+    in property <string> ping-echelle;
+    callback basculer-ping();
+
+    // Mesures détaillées
+    in-out property <int> vue-ressources; // 0 programmes, 1 mesures
+    in property <[Mesure]> mesures;
+    in-out property <string> mesure-cle;
+    in property <string> mesure-nom;
+    in property <string> mesure-valeur;
+    in property <string> mesure-haut;
+    in property <string> courbe-trait;
+    in property <string> courbe-aire;
+    in-out property <int> courbe-duree; // 0 : 5 min, 1 : 15 min, 2 : 1 h
+    callback dessiner-courbe(length, length);
+    callback choisir-mesure(string);
+    callback effacer-extremes();
+
+    // Recherche de fichiers
+    in-out property <string> requete;
+    in property <bool> index-en-cours;
+    in property <string> index-texte;
+    in property <[Trouve]> trouves;
+    in property <string> trouves-texte;
+    in-out property <int> trouve-choisi: -1;
+    callback chercher(string);
+    callback indexer();
+    callback ouvrir-trouve(int);
+    callback montrer-trouve(int);
+    callback copier-trouve(int);
+
+    // Texte à l'écran
+    in property <string> ecran-langue; // vide : lecture impossible sur ce PC
+    in property <bool> ecran-en-cours;
+    in property <string> ecran-etat;
+    in-out property <string> ecran-texte;
+    in property <[string]> raccourcis;
+    in property <int> raccourci;
+    in property <string> raccourci-note;
+    callback viser();
+    callback copier-texte(string);
+    callback choisir-raccourci(int);
+
+    // Mise à jour
+    in property <string> version;
+    in property <string> maj-version; // vide : rien de plus récent connu
+    in property <string> maj-etat;
+    in property <bool> maj-en-cours;
+    in property <bool> maj-auto;
+    callback licences();
+    in-out property <bool> serre; // fenêtre basse : menu resserré
+    callback chercher-maj();
+    callback installer-maj();
+    callback basculer-maj-auto();
+}
+
+component Entree inherits Rectangle {
+    in property <string> text;
+    in property <string> trace;
+    in property <int> page: -1;
+    in property <bool> actif: page >= 0 && App.page == page;
+    callback clicked;
+    clicked => { if (page >= 0) { App.ouvrir-page(page); } }
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-item-selected: actif;
+    accessible-action-default => { root.clicked(); }
+    height: App.serre ? 28px : 32px;
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    // L'aiguille pointe la page ouverte.
+    if root.actif: Rectangle { x: 0; width: 18px; height: 2px; background: T.aiguille; }
+    Rectangle {
+        x: 24px; width: parent.width - 36px;
+        border-radius: T.rayon;
+        background: root.actif ? T.creux : ta.has-hover ? T.creux.with-alpha(0.5) : transparent;
+        border-width: fs.has-focus ? 2px : 0px;
+        border-color: T.encre;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 8px;
+            spacing: 10px;
+            VerticalLayout { alignment: center; Icone { trace: root.trace; teinte: root.actif ? T.encre : T.encre3; } }
+            Texte { text: root.text; color: root.actif ? T.encre : T.encre2; horizontal-stretch: 1; }
+        }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Groupe inherits Rectangle {
+    in property <string> text;
+    height: App.serre ? 32px : 40px;
+    Texte { x: 34px; y: App.serre ? 12px : 18px; height: 16px; text: root.text; color: T.encre3; font-size: T.t1; }
+}
+
+component PageSante inherits ScrollView {
+    content-width: self.visible-width;
+    VerticalLayout {
+        alignment: start;
+        padding: 32px;
+        spacing: 32px;
+        HorizontalLayout {
+            spacing: 24px;
+            VerticalLayout { alignment: center; Etat { niveau: App.verdict-niveau; attente: App.bilan-en-cours; } }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                Chiffre { text: App.bilan-en-cours ? "Examen en cours…" : App.verdict; font-size: T.t5; }
+                Texte { text: App.verdict-detail; color: T.encre2; }
+            }
+            VerticalLayout { alignment: center; Bouton { text: "Refaire l'examen"; principal: true; enabled: !App.bilan-en-cours; clicked => { App.refaire-bilan(); } } }
+        }
+        if App.constats.length > 0: Panneau {
+            VerticalLayout {
+                padding-top: 4px;
+                padding-bottom: 4px;
+                for c[i] in App.constats: VerticalLayout {
+                    if i > 0: Filet {}
+                    HorizontalLayout {
+                        padding: 16px;
+                        padding-left: 20px;
+                        spacing: 16px;
+                        VerticalLayout {
+                            alignment: start;
+                            HorizontalLayout {
+                                width: 116px;
+                                height: 22px;
+                                spacing: 8px;
+                                VerticalLayout { alignment: center; Rectangle { width: 8px; height: 8px; border-radius: 4px; background: T.niveau(c.niveau); } }
+                                Texte { text: c.niveau == 1 ? "Conseil" : T.mot(c.niveau); color: T.niveau(c.niveau); horizontal-stretch: 1; }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            Texte { text: c.titre; font-size: T.t3; wrap: word-wrap; }
+                            Texte { text: c.conseil; color: T.encre2; wrap: word-wrap; }
+                        }
+                        if c.masquable: VerticalLayout { alignment: center; Bouton { text: "Masquer"; clicked => { App.masquer(i); } } }
+                    }
+                }
+            }
+        }
+        if App.masques > 0: HorizontalLayout {
+            alignment: start;
+            spacing: 12px;
+            Texte { text: App.masques == 1 ? "1 conseil masqué" : App.masques + " conseils masqués"; color: T.encre2; }
+            Bouton { text: "Réafficher"; clicked => { App.reafficher(); } }
+        }
+        if App.disques.length > 0: VerticalLayout {
+            spacing: 12px;
+            Chiffre { text: "Disques"; font-size: T.t4; }
+            Panneau {
+                VerticalLayout {
+                    for d[i] in App.disques: VerticalLayout {
+                        if i > 0: Filet {}
+                        HorizontalLayout {
+                            padding: 16px;
+                            padding-left: 20px;
+                            spacing: 24px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 4px;
+                                Texte { text: d.modele; font-size: T.t3; }
+                                Texte { text: d.sous; color: T.encre2; font-size: T.t1; }
+                            }
+                            VerticalLayout {
+                                width: 200px;
+                                alignment: center;
+                                spacing: 8px;
+                                HorizontalLayout {
+                                    Texte { text: d.verdict; color: T.niveau(d.niveau); horizontal-stretch: 1; wrap: word-wrap; }
+                                    if d.vie >= 0: Chiffre { text: d.vie + " % de vie"; font-size: T.t1; color: T.encre2; }
+                                }
+                                if d.vie >= 0: Plein { graduee: false; part: d.vie / 100; teinte: d.niveau == 0 ? T.encre2 : T.niveau(d.niveau); }
+                            }
+                            VerticalLayout {
+                                width: 72px;
+                                alignment: center;
+                                spacing: 4px;
+                                Chiffre { text: d.temp; font-size: T.t4; horizontal-alignment: right; }
+                                Texte { text: d.heures; color: T.encre2; font-size: T.t1; horizontal-alignment: right; }
+                            }
+                            VerticalLayout { alignment: center; Bouton { width: 92px; text: d.ouvert ? "Replier" : "Détails"; clicked => { App.deplier(i); } } }
+                        }
+                        if d.ouvert: VerticalLayout {
+                            padding-left: 20px;
+                            padding-right: 20px;
+                            padding-bottom: 20px;
+                            spacing: 8px;
+                            for p in d.details: HorizontalLayout {
+                                Texte { width: 216px; text: p.cle; color: T.encre2; }
+                                Chiffre { text: p.valeur; horizontal-stretch: 1; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if App.machine.length > 0: VerticalLayout {
+            spacing: 12px;
+            Chiffre { text: "Cette machine"; font-size: T.t4; }
+            VerticalLayout {
+                spacing: 8px;
+                for p in App.machine: HorizontalLayout {
+                    Texte { width: 160px; text: p.cle; color: T.encre2; }
+                    Texte { text: p.valeur; horizontal-stretch: 1; }
+                }
+            }
+        }
+    }
+}
+
+component ChoixDisque inherits ScrollView {
+    content-width: self.visible-width;
+    VerticalLayout {
+        alignment: start;
+        padding: 32px;
+        spacing: 24px;
+        Entete {
+            titre: "Espace disque";
+            sous-titre: "Choisir un disque pour voir ce qui le remplit";
+            if !App.admin: Bouton { text: "Relancer en administrateur"; clicked => { App.relancer-admin(); } }
+        }
+        Panneau {
+            VerticalLayout {
+                for v[i] in App.volumes: Rectangle {
+                    height: 96px;
+                    accessible-role: button;
+                    accessible-label: "Analyser " + v.lettre + ", " + v.libre + " libres";
+                    accessible-action-default => { App.analyser(i); }
+                    vt := TouchArea { mouse-cursor: pointer; clicked => { App.analyser(i); } }
+                    if vt.has-hover: Rectangle { x: 4px; y: 4px; width: parent.width - 8px; height: parent.height - 8px; border-radius: T.rayon; background: T.creux.with-alpha(0.5); }
+                    if i > 0: Filet { y: 0; }
+                    HorizontalLayout {
+                        padding-left: 24px;
+                        padding-right: 20px;
+                        spacing: 24px;
+                        Chiffre { width: 48px; text: v.lettre; font-size: T.t5; }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 12px;
+                            HorizontalLayout {
+                                Texte { text: v.nom; font-size: T.t3; horizontal-stretch: 1; }
+                                Texte { text: v.utilise; color: T.encre2; }
+                            }
+                            Plein { part: v.part; teinte: v.part >= 0.96 ? T.danger : v.plein ? T.attention : T.encre2; }
+                        }
+                        VerticalLayout {
+                            width: 104px;
+                            alignment: center;
+                            spacing: 4px;
+                            Chiffre { text: v.libre; font-size: T.t4; color: v.part >= 0.96 ? T.danger : v.plein ? T.attention : T.encre; horizontal-alignment: right; }
+                            Texte { text: "libres"; color: T.encre2; font-size: T.t1; horizontal-alignment: right; }
+                        }
+                        VerticalLayout { alignment: center; Bouton { text: "Analyser"; nom: "Analyser " + v.lettre; clicked => { App.analyser(i); } } }
+                    }
+                }
+            }
+        }
+        if !App.admin: Texte { text: "En administrateur, l'analyse est plus rapide et voit aussi les dossiers protégés."; color: T.encre2; wrap: word-wrap; }
+    }
+}
+
+component Analyse inherits VerticalLayout {
+    alignment: center;
+    padding: 80px;
+    spacing: 16px;
+    Chiffre { text: round(App.avancement * 100) + " %"; font-size: 56px; }
+    Regle { valeur: App.avancement; }
+    HorizontalLayout {
+        Texte { text: App.avancement-texte; color: T.encre2; horizontal-stretch: 1; }
+        Bouton { text: "Annuler"; clicked => { App.annuler(); } }
+    }
+}
+
+component Doublons inherits VerticalLayout {
+    vertical-stretch: 1;
+    if App.doublons-en-cours: VerticalLayout {
+        alignment: center;
+        spacing: 16px;
+        padding: 60px;
+        Chiffre { text: round(App.doublons-avance * 100) + " %"; font-size: 56px; }
+        Regle { valeur: App.doublons-avance; }
+        HorizontalLayout {
+            Texte { text: "Comparaison du contenu des fichiers"; color: T.encre2; horizontal-stretch: 1; }
+            Bouton { text: "Annuler"; clicked => { App.annuler-doublons(); } }
+        }
+    }
+    if !App.doublons-en-cours: ListView {
+        for c in App.copies: Rectangle {
+            height: c.groupe ? 46px : 38px;
+            if c.groupe: HorizontalLayout {
+                padding-top: 12px;
+                padding-right: 16px;
+                spacing: 10px;
+                VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 2px; background: T.natures[c.nature]; } }
+                Texte { text: c.nom; font-size: T.t3; horizontal-stretch: 1; }
+                Chiffre { text: c.info; font-size: T.t3; horizontal-alignment: right; }
+            }
+            if !c.groupe: HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 16px;
+                spacing: 12px;
+                Texte { text: c.nom; color: T.encre2; horizontal-stretch: 1; }
+                VerticalLayout { alignment: center; Bouton { height: 28px; text: "Mettre à la corbeille"; nom: "Jeter " + c.nom; enabled: !App.suppression; clicked => { App.jeter-copie(c.id); } } }
+            }
+        }
+    }
+}
+
+component Resultat inherits VerticalLayout {
+    padding: 32px;
+    padding-bottom: 16px;
+    spacing: 14px;
+    Entete {
+        titre: "Espace disque";
+        sous-titre: App.vue == 2 ? App.doublons-texte : App.resume;
+        Onglets { noms: ["Dossiers", "Gros fichiers", "Doublons"]; actif: App.vue; choisir(i) => { App.changer-vue(i); } }
+        Bouton { text: "Autre disque"; clicked => { App.autre-disque(); } }
+    }
+    // Ce que contient le dossier ouvert, par nature
+    if App.vue == 0: VerticalLayout {
+        vertical-stretch: 0;
+        spacing: 8px;
+        Rectangle {
+            height: 14px;
+            HorizontalLayout {
+                spacing: 2px;
+                for p in App.parts: Rectangle { horizontal-stretch: p.part * 1000; min-width: 3px; preferred-width: 0px; background: T.natures[p.nature]; border-radius: 2px; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            for p in App.parts: HorizontalLayout {
+                horizontal-stretch: 1;
+                preferred-width: 10px;
+                spacing: 7px;
+                VerticalLayout { padding-top: 4px; alignment: start; Rectangle { width: 9px; height: 9px; border-radius: 2px; background: T.natures[p.nature]; } }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Texte { text: p.nom; font-size: T.t1; }
+                    Texte { text: p.taille; font-size: T.t1; color: T.encre2; }
+                }
+            }
+        }
+    }
+    if App.vue == 0: HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 0;
+        Bouton { text: "Remonter"; enabled: !App.a-la-racine; clicked => { App.remonter(); } }
+        Chiffre { text: App.chemin; font-size: T.t3; horizontal-stretch: 1; }
+    }
+    if App.vue == 2: Doublons { }
+    if App.vue != 2: HorizontalLayout {
+        spacing: 16px;
+        vertical-stretch: 1;
+        ListView {
+            min-width: 340px;
+            preferred-width: 400px;
+            horizontal-stretch: App.vue == 1 ? 1 : 0;
+            for e in App.elements: Rectangle {
+                height: 46px;
+                accessible-role: button;
+                accessible-label: e.nom + ", " + e.taille;
+                accessible-action-default => { if (e.id >= 0) { App.entrer(e.id); } }
+                background: e.id >= 0 && App.choisi == e.id ? T.creux : lt.has-hover && e.id >= 0 ? T.creux.with-alpha(0.5) : transparent;
+                border-radius: T.rayon;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 16px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Texte { text: e.nom; horizontal-stretch: 1; color: e.id >= 0 ? T.encre : T.encre2; }
+                            Texte { text: e.info; color: T.encre2; font-size: T.t1; horizontal-stretch: 0; max-width: App.vue == 1 ? 480px : 150px; horizontal-alignment: right; }
+                        }
+                        Rectangle {
+                            height: 5px;
+                            border-radius: 2px;
+                            background: T.creux;
+                            Rectangle { x: 0; width: max(2px, parent.width * e.part); border-radius: 2px; background: T.natures[e.nature]; }
+                        }
+                    }
+                    Chiffre { width: 74px; text: e.taille; font-size: T.t3; horizontal-alignment: right; }
+                }
+                lt := TouchArea {
+                    enabled: e.id >= 0;
+                    mouse-cursor: e.dossier ? pointer : default;
+                    clicked => { App.entrer(e.id); }
+                }
+            }
+        }
+        if App.vue == 0: zone := Rectangle {
+            horizontal-stretch: 1;
+            min-width: 240px;
+            clip: true;
+            init => { App.carte(self.width, self.height); }
+            changed width => { App.carte(self.width, self.height); }
+            changed height => { App.carte(self.width, self.height); }
+            for c in App.cases: Rectangle {
+                x: c.x; y: c.y;
+                width: max(1px, c.l - 2px);
+                height: max(1px, c.h - 2px);
+                border-radius: c.dedans ? 1px : 2px;
+                border-width: c.id >= 0 && c.id == App.choisi ? 2px : 0px;
+                border-color: T.encre;
+                background: T.natures[c.nature].mix(T.fond, c.dedans ? 58% : c.dossier ? (ct.has-hover ? 38% : 26%) : (ct.has-hover ? 66% : 50%));
+                if self.width > 52px && self.height > 18px: Texte {
+                    x: 6px; y: 2px;
+                    width: parent.width - 10px;
+                    height: 16px;
+                    font-size: T.t1;
+                    text: parent.width > 130px ? c.nom + "  " + c.taille : c.nom;
+                }
+                ct := TouchArea {
+                    enabled: c.id >= 0;
+                    mouse-cursor: c.dossier ? pointer : default;
+                    clicked => { App.entrer(c.id); }
+                }
+            }
+        }
+    }
+    if App.vue != 2: HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 0;
+        Texte { text: App.choisi-chemin; color: T.encre2; horizontal-stretch: 1; }
+        Bouton { text: App.suppression ? "Suppression…" : "Supprimer"; enabled: App.supprimable && !App.suppression; clicked => { App.supprimer(); } }
+        Bouton { text: "Montrer dans l'Explorateur"; clicked => { App.montrer(); } }
+    }
+}
+
+component Cadran inherits HorizontalLayout {
+    in property <string> nom;
+    in property <string> valeur;
+    in property <string> detail;
+    in property <float> part;
+    horizontal-stretch: 1;
+    preferred-width: 100px;
+    alignment: center;
+    VerticalLayout {
+        width: 190px;
+        spacing: 8px;
+        Texte { text: root.nom; color: T.encre2; horizontal-alignment: center; }
+        HorizontalLayout { alignment: center; Compteur { width: 160px; valeur: root.part; texte: root.valeur; unite: root.detail; teinte: T.plein(root.part); } }
+    }
+}
+
+component Mesures inherits HorizontalLayout {
+    spacing: 16px;
+    vertical-stretch: 1;
+    ListView {
+        width: root.width < 860px ? 380px : 420px;
+        for m in App.mesures: Rectangle {
+            height: m.titre ? 40px : 32px;
+            if m.titre: HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 20px;
+                padding-top: 16px;
+                Texte { text: m.nom; horizontal-stretch: 1; }
+                for t in ["Actuel", "Min", "Max"]: Texte { width: root.width < 860px ? 62px : 72px; text: t; color: T.encre3; font-size: T.t1; horizontal-alignment: right; }
+            }
+            if !m.titre: Rectangle {
+                accessible-role: button;
+                accessible-label: m.nom + " " + m.maintenant;
+                accessible-action-default => { App.choisir-mesure(m.cle); }
+                x: 0;
+                width: parent.width - 8px;
+                border-radius: 6px;
+                background: App.mesure-cle == m.cle ? T.creux : mt.has-hover ? T.creux.with-alpha(0.5) : transparent;
+                border-width: mf.has-focus ? 2px : 0px;
+                border-color: T.encre;
+                mf := FocusScope {
+                    focus-on-click: false;
+                    key-pressed(e) => {
+                        if (e.text == " " || e.text == Key.Return) { App.choisir-mesure(m.cle); return accept; }
+                        return reject;
+                    }
+                }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    Texte { text: m.nom; color: App.mesure-cle == m.cle ? T.encre : T.encre2; horizontal-stretch: 1; }
+                    Chiffre { width: root.width < 860px ? 62px : 72px; text: m.maintenant; horizontal-alignment: right; }
+                    Chiffre { width: root.width < 860px ? 62px : 72px; text: m.mini; color: T.encre2; horizontal-alignment: right; }
+                    Chiffre { width: root.width < 860px ? 62px : 72px; text: m.maxi; color: T.encre2; horizontal-alignment: right; }
+                }
+                mt := TouchArea { mouse-cursor: pointer; clicked => { App.choisir-mesure(m.cle); } }
+            }
+        }
+    }
+    Panneau {
+        horizontal-stretch: 1;
+        VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Texte { text: App.mesure-nom; color: T.encre2; }
+                    Chiffre { text: App.mesure-valeur; font-size: T.t5; }
+                }
+                VerticalLayout { alignment: start; Onglets { noms: ["5 min", "15 min", "1 h"]; actif: App.courbe-duree; choisir(i) => { App.courbe-duree = i; App.choisir-mesure(App.mesure-cle); } } }
+            }
+            zone := Rectangle {
+                vertical-stretch: 1;
+                min-height: 80px;
+                clip: true;
+                init => { App.dessiner-courbe(self.width, self.height); }
+                changed width => { App.dessiner-courbe(self.width, self.height); }
+                changed height => { App.dessiner-courbe(self.width, self.height); }
+                for i in 5: Rectangle { y: min(parent.height - 1px, i * parent.height / 4); height: 1px; background: T.trait; }
+                Path {
+                    width: 100%; height: 100%;
+                    viewbox-width: zone.width / 1px; viewbox-height: zone.height / 1px;
+                    fill: T.aiguille.with-alpha(0.14);
+                    commands: App.courbe-aire;
+                }
+                Path {
+                    width: 100%; height: 100%;
+                    viewbox-width: zone.width / 1px; viewbox-height: zone.height / 1px;
+                    stroke: T.aiguille;
+                    stroke-width: 2px;
+                    commands: App.courbe-trait;
+                }
+                Texte { x: 0; y: 4px; height: 16px; text: App.mesure-haut; color: T.encre3; font-size: T.t1; }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                if root.width >= 860px: VerticalLayout { alignment: center; Texte { text: "Un trou : pas de mesure"; color: T.encre3; font-size: T.t1; } }
+                Rectangle { horizontal-stretch: 1; }
+                Bouton { text: "Effacer min et max"; clicked => { App.effacer-extremes(); } }
+            }
+        }
+    }
+}
+
+component PageRessources inherits VerticalLayout {
+    padding: 32px;
+    padding-bottom: 16px;
+    spacing: 20px;
+    Entete {
+        titre: "Ressources";
+        sous-titre: "Ce que le PC utilise en ce moment";
+        Onglets { noms: ["Programmes", "Mesures"]; actif: App.vue-ressources; choisir(i) => { App.vue-ressources = i; App.choisir-mesure(App.mesure-cle); } }
+    }
+    Panneau { vertical-stretch: 0; HorizontalLayout {
+        padding: 20px;
+        padding-bottom: 4px;
+        Cadran { nom: "Processeur"; valeur: App.cpu-texte; detail: App.cpu-detail; part: App.cpu; }
+        Cadran { nom: "Mémoire"; valeur: App.ram-texte; detail: App.ram-detail; part: App.ram; }
+        Cadran { nom: "Carte graphique"; valeur: App.gpu-texte; detail: App.gpu-detail; part: App.gpu; }
+    } }
+    if !App.capteur && !App.capteur-lu: HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Texte { text: "Température du processeur"; }
+            Texte { text: App.capteur-etat; color: T.encre2; font-size: T.t1; wrap: word-wrap; }
+        }
+        VerticalLayout { alignment: center; Bouton { text: "Activer"; nom: "Activer la température"; principal: true; enabled: !App.capteur-occupe; clicked => { App.basculer-capteur(); } } }
+    }
+    if App.vue-ressources == 0: HorizontalLayout {
+        spacing: 8px;
+        vertical-stretch: 0;
+        Chiffre { text: "Programmes"; font-size: T.t4; horizontal-stretch: 1; }
+        Onglets { noms: ["Par mémoire", "Par processeur"]; actif: App.par-cpu ? 1 : 0; choisir(i) => { App.trier(i == 1); } }
+    }
+    if App.vue-ressources == 1: Mesures { }
+    if App.vue-ressources == 0: HorizontalLayout {
+        height: 16px;
+        padding-right: 16px;
+        spacing: 16px;
+        Texte { text: "Nom"; color: T.encre3; font-size: T.t1; horizontal-stretch: 1; }
+        Texte { width: 88px; text: "Processeur"; color: T.encre3; font-size: T.t1; horizontal-alignment: right; }
+        Texte { width: 88px; text: "Mémoire"; color: T.encre3; font-size: T.t1; horizontal-alignment: right; }
+        Rectangle { width: 92px; }
+    }
+    if App.vue-ressources == 0: ListView {
+        vertical-stretch: 1;
+        for p in App.programmes: Rectangle {
+            height: 40px;
+            Filet { y: 0; }
+            HorizontalLayout {
+                padding-right: 16px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        Texte { text: p.nom; }
+                        Texte { text: p.role; color: T.encre2; font-size: T.t1; }
+                        Texte { text: p.nombre; color: T.encre2; font-size: T.t1; }
+                    }
+                }
+                Chiffre { width: 88px; text: p.cpu; horizontal-alignment: right; color: App.par-cpu ? T.encre : T.encre2; }
+                Chiffre { width: 88px; text: p.mem; horizontal-alignment: right; color: App.par-cpu ? T.encre2 : T.encre; }
+                VerticalLayout {
+                    width: 92px;
+                    alignment: center;
+                    if p.arretable: Bouton { height: 28px; text: "Arrêter"; clicked => { App.arreter(p.nom); } }
+                    if !p.arretable: Texte { text: "Système"; color: T.encre2; font-size: T.t1; horizontal-alignment: center; }
+                }
+            }
+        }
+    }
+}
+
+component PageRecherche inherits VerticalLayout {
+    padding: 32px;
+    padding-bottom: 16px;
+    spacing: 16px;
+    Entete {
+        titre: "Trouver un fichier";
+        sous-titre: App.index-texte;
+        if !App.admin: Bouton { text: "Relancer en administrateur"; clicked => { App.relancer-admin(); } }
+        Bouton { text: App.index-en-cours ? "Lecture…" : "Mettre à jour"; enabled: !App.index-en-cours; clicked => { App.indexer(); } }
+    }
+    champ := Champ {
+        indication: "Nom, .extension ou dossier\\";
+        init => { self.texte = App.requete; self.viser(); }
+        change(t) => { App.requete = t; App.chercher(t); }
+        valide => { if (App.trouve-choisi >= 0) { App.ouvrir-trouve(App.trouve-choisi); } }
+        bouge(d) => {
+            App.trouve-choisi = max(0, min(App.trouves.length - 1, App.trouve-choisi + d));
+            // Garde la ligne choisie à l'écran.
+            liste.content-y = min(liste.content-y, 0px);
+            if (App.trouve-choisi * 48px + liste.content-y < 0px) { liste.content-y = -App.trouve-choisi * 48px; }
+            if ((App.trouve-choisi + 1) * 48px + liste.content-y > liste.visible-height) { liste.content-y = liste.visible-height - (App.trouve-choisi + 1) * 48px; }
+        }
+    }
+    Texte { text: App.requete == "" ? "Plusieurs mots dans n'importe quel ordre, .pdf pour une extension, photos\\ pour un dossier" : App.trouves-texte; color: T.encre2; vertical-stretch: 0; }
+    liste := ListView {
+        vertical-stretch: 1;
+        for f[i] in App.trouves: Rectangle {
+            height: 48px;
+            accessible-role: button;
+            accessible-label: f.nom + ", " + f.dossier;
+            accessible-action-default => { App.trouve-choisi = i; }
+            Rectangle {
+                y: 1px;
+                width: parent.width - 12px;
+                height: 46px;
+                border-radius: T.rayon;
+                background: App.trouve-choisi == i ? T.creux : ft.has-hover ? T.creux.with-alpha(0.5) : transparent;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 16px;
+                    spacing: 12px;
+                    VerticalLayout { alignment: center; Icone {
+                        teinte: f.est-dossier ? T.encre2 : T.natures[f.nature];
+                        trace: f.est-dossier ? "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" : "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4";
+                    } }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
+                        Texte { text: f.nom; }
+                        Texte { text: f.dossier; color: T.encre2; font-size: T.t1; }
+                    }
+                    Texte { width: 88px; text: f.date; color: T.encre2; font-size: T.t1; horizontal-alignment: right; }
+                    Chiffre { width: 80px; text: f.taille; horizontal-alignment: right; }
+                }
+                ft := TouchArea {
+                    clicked => { App.trouve-choisi = i; }
+                    double-clicked => { App.ouvrir-trouve(i); }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        vertical-stretch: 0;
+        property <bool> choix: App.trouve-choisi >= 0 && App.trouve-choisi < App.trouves.length;
+        Bouton { text: "Ouvrir"; principal: true; enabled: choix; clicked => { App.ouvrir-trouve(App.trouve-choisi); } }
+        Bouton { text: "Montrer dans l'Explorateur"; enabled: choix; clicked => { App.montrer-trouve(App.trouve-choisi); } }
+        Bouton { text: "Copier le chemin"; enabled: choix; clicked => { App.copier-trouve(App.trouve-choisi); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+}
+
+component PageTexte inherits VerticalLayout {
+    padding: 32px;
+    spacing: 24px;
+    Entete {
+        titre: "Texte à l'écran";
+        sous-titre: App.ecran-langue == "" ? App.ecran-etat : "Tracer un rectangle sur l'écran : son texte est copié";
+        Bouton { text: App.ecran-en-cours ? "Lecture…" : "Choisir une zone"; principal: true; enabled: App.ecran-langue != "" && !App.ecran-en-cours; clicked => { App.viser(); } }
+    }
+    Panneau {
+        vertical-stretch: 0;
+        HorizontalLayout {
+            padding: 16px;
+            padding-left: 20px;
+            spacing: 16px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                Texte { text: "Raccourci clavier"; font-size: T.t3; }
+                Texte { text: App.raccourci-note; color: T.encre2; wrap: word-wrap; }
+            }
+            VerticalLayout { alignment: center; Onglets { noms: App.raccourcis; actif: App.raccourci; choisir(i) => { App.choisir-raccourci(i); } } }
+        }
+    }
+    VerticalLayout {
+        vertical-stretch: 1;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 12px;
+            Chiffre { text: "Dernier texte lu"; font-size: T.t4; }
+            VerticalLayout { alignment: center; horizontal-stretch: 1; Texte { text: App.ecran-etat; color: T.encre2; } }
+            Bouton { text: "Copier"; enabled: App.ecran-texte != ""; clicked => { App.copier-texte(App.ecran-texte); } }
+        }
+        TextEdit { vertical-stretch: 1; wrap: word-wrap; text <=> App.ecran-texte; placeholder-text: "Le texte apparaît ici et peut être corrigé avant d'être copié de nouveau"; }
+    }
+    Texte { text: "L'image reste sur ce PC et n'est jamais enregistrée. Le texte copié suit les réglages du presse-papiers de Windows, historique compris."; color: T.encre3; font-size: T.t1; wrap: word-wrap; vertical-stretch: 0; }
+}
+
+// Capture figée de l'écran, sur laquelle on trace la zone à lire. Les positions sont des parts de l'écran.
+export component Viseur inherits Window {
+    title: "Zone à lire";
+    no-frame: true;
+    always-on-top: true;
+    background: black;
+    default-font-family: "Segoe UI";
+    in property <image> image;
+    in property <string> etat; // vide tant qu'on choisit
+    callback choisie(float, float, float, float);
+    callback annuler();
+    property <length> x0;
+    property <length> y0;
+    property <length> x1;
+    property <length> y1;
+    property <bool> trace;
+    property <length> gx: min(x0, x1);
+    property <length> gy: min(y0, y1);
+    property <length> gl: abs(x1 - x0);
+    property <length> gh: abs(y1 - y0);
+    property <color> voile: #00000080;
+    forward-focus: fs;
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.annuler(); return accept; }
+            // Sans souris : lire tout l'écran.
+            if (e.text == Key.Return && root.etat == "") { root.trace = true; root.choisie(0, 0, 1, 1); return accept; }
+            return reject;
+        }
+    }
+    Image { width: 100%; height: 100%; source: root.image; image-fit: fill; }
+    Rectangle { x: 0; y: 0; width: 100%; height: root.gy; background: root.voile; }
+    Rectangle { x: 0; y: root.gy; width: root.gx; height: root.gh; background: root.voile; }
+    Rectangle { x: root.gx + root.gl; y: root.gy; width: root.width - self.x; height: root.gh; background: root.voile; }
+    Rectangle { x: 0; y: root.gy + root.gh; width: 100%; height: root.height - self.y; background: root.voile; }
+    if root.gl > 0: Rectangle { x: root.gx; y: root.gy; width: root.gl; height: root.gh; border-width: 2px; border-color: T.aiguille; }
+    if !root.trace || root.etat != "": Rectangle {
+        y: 32px;
+        width: mot.preferred-width;
+        height: 44px;
+        border-radius: T.rayon;
+        background: T.plan;
+        mot := HorizontalLayout { padding-left: 20px; padding-right: 20px; Texte { text: root.etat != "" ? root.etat : "Tracer un rectangle autour du texte. Entrée pour tout l'écran, Échap pour annuler."; font-size: T.t3; overflow: clip; } }
+    }
+    ta := TouchArea {
+        enabled: root.etat == "";
+        mouse-cursor: crosshair;
+        moved => { root.x1 = max(0px, min(root.width, self.mouse-x)); root.y1 = max(0px, min(root.height, self.mouse-y)); }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) { root.annuler(); }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                root.x0 = self.mouse-x; root.y0 = self.mouse-y; root.x1 = self.mouse-x; root.y1 = self.mouse-y;
+                root.trace = true;
+            }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up && root.trace) {
+                if (root.gl >= 6px && root.gh >= 6px) { root.choisie(root.gx / root.width, root.gy / root.height, root.gl / root.width, root.gh / root.height); }
+                else { root.trace = false; root.x1 = root.x0; root.y1 = root.y0; }
+            }
+        }
+    }
+}
+
+component PageDemarrage inherits VerticalLayout {
+    padding: 32px;
+    padding-bottom: 16px;
+    spacing: 20px;
+    Entete {
+        titre: "Démarrage";
+        sous-titre: App.lancements-resume;
+        if !App.admin: Bouton { text: "Relancer en administrateur"; clicked => { App.relancer-admin(); } }
+    }
+    ListView {
+        vertical-stretch: 1;
+        for l[i] in App.lancements: Rectangle {
+            height: 50px;
+            HorizontalLayout {
+                padding-right: 16px;
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    Interrupteur { nom: l.nom; actif: l.actif; enabled: !l.verrou; bascule => { App.basculer-lancement(i); } }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Texte { text: l.nom; color: l.actif ? T.encre : T.encre2; }
+                    Texte { text: l.editeur == "" ? l.commande : l.editeur + " · " + l.commande; color: T.encre2; font-size: T.t1; }
+                }
+                if l.verrou: Texte { text: "Administrateur requis"; color: T.encre2; font-size: T.t1; horizontal-stretch: 0; }
+            }
+        }
+    }
+}
+
+component PageNettoyage inherits ScrollView {
+  content-width: self.visible-width;
+  VerticalLayout {
+    alignment: start;
+    padding: 32px;
+    spacing: 20px;
+    Entete {
+        titre: "Nettoyage";
+        sous-titre: "Uniquement des fichiers jetables. Documents, jeux et réglages ne sont jamais touchés.";
+        if !App.admin: Bouton { text: "Relancer en administrateur"; clicked => { App.relancer-admin(); } }
+    }
+    VerticalLayout {
+        for m[i] in App.menages: Rectangle {
+            VerticalLayout {
+                HorizontalLayout {
+                    height: 62px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        alignment: center;
+                        Interrupteur { nom: m.nom; actif: m.coche; enabled: !m.verrou && !App.menage-en-cours; bascule => { App.cocher(i); } }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 10px;
+                            Texte { text: m.nom; font-size: T.t3; color: m.verrou ? T.encre2 : T.encre; }
+                            Texte { text: m.sans-risque ? "Sans risque" : "À vous de voir"; color: m.sans-risque ? T.bon : T.attention; font-size: T.t1; }
+                        }
+                        Texte { text: m.verrou ? m.note + " · administrateur requis" : m.note; color: T.encre2; font-size: T.t1; }
+                    }
+                    VerticalLayout {
+                        width: 130px;
+                        alignment: center;
+                        spacing: 6px;
+                        Chiffre { text: m.taille; font-size: T.t3; horizontal-alignment: right; }
+                        Rectangle {
+                            height: 5px;
+                            border-radius: 2px;
+                            background: T.creux;
+                            Rectangle { x: 0; width: parent.width * m.part; border-radius: 2px; background: m.sans-risque ? T.encre3 : T.attention; }
+                        }
+                    }
+                    VerticalLayout { alignment: center; Bouton { width: 92px; text: m.ouvert ? "Replier" : "Détails"; clicked => { App.expliquer(i); } } }
+                }
+                if m.ouvert: VerticalLayout {
+                    padding-left: 54px;
+                    padding-bottom: 16px;
+                    spacing: 10px;
+                    for x in [{ t: "Ce que c'est", v: m.quoi }, { t: "Après le nettoyage", v: m.apres }]: HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout { alignment: start; Texte { width: 130px; text: x.t; color: T.encre2; } }
+                        Texte { horizontal-stretch: 1; text: x.v; wrap: word-wrap; }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout { alignment: start; Texte { width: 130px; text: "Où"; color: T.encre2; } }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 3px;
+                            for l in m.lieux: HorizontalLayout {
+                                spacing: 12px;
+                                Texte { text: l.cle; horizontal-stretch: 1; }
+                                Chiffre { text: l.valeur; horizontal-alignment: right; }
+                            }
+                        }
+                    }
+                }
+                Filet {}
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        Chiffre { text: App.menage-total; font-size: T.t4; horizontal-stretch: 1; }
+        Bouton { text: "Nettoyer"; principal: true; enabled: App.menage-possible && !App.menage-en-cours; clicked => { App.nettoyer(); } }
+    }
+    HorizontalLayout {
+        padding-top: 12px;
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Chiffre { text: "Fichier d'échange"; font-size: T.t4; }
+            Texte { text: "Quand la RAM est pleine, Windows déborde dans pagefile.sys. Les gros jeux et les compilations en ont besoin pour ne pas planter, même s'il paraît vide le reste du temps. Réduire celui d'un disque plein libère sa place si un autre disque en garde un assez grand. Appliqué au redémarrage."; color: T.encre2; wrap: word-wrap; }
+        }
+        if App.echange-change: VerticalLayout {
+            alignment: center;
+            Bouton { text: "Remettre comme avant"; enabled: App.admin; clicked => { App.retablir-echange(); } }
+        }
+    }
+    VerticalLayout {
+        for e[i] in App.echanges: Rectangle {
+            height: 58px;
+            HorizontalLayout {
+                spacing: 16px;
+                Chiffre { width: 38px; text: e.lettre; font-size: T.t4; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Texte { text: e.taille; font-size: T.t3; }
+                    Texte { text: e.note; color: T.encre2; font-size: T.t1; }
+                }
+                if e.possible: VerticalLayout {
+                    alignment: center;
+                    Bouton { text: "Réduire à 1 Go"; enabled: App.admin; clicked => { App.reduire-echange(i); } }
+                }
+            }
+            Filet { y: parent.height - 1px; }
+        }
+        Rectangle {
+            height: 58px;
+            HorizontalLayout {
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    Interrupteur { nom: "Effacer son contenu à chaque arrêt"; actif: App.echange-efface; enabled: App.admin; bascule => { App.effacer-echange(); } }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Texte { text: "Effacer son contenu à chaque arrêt"; font-size: T.t3; color: App.admin ? T.encre : T.encre2; }
+                    Texte { text: App.admin ? "Pour la confidentialité. Ne libère pas de place et rallonge l'arrêt du PC, parfois de plusieurs minutes." : "Administrateur requis"; color: T.encre2; font-size: T.t1; }
+                }
+            }
+        }
+    }
+  }
+}
+
+component PageMineurs inherits ScrollView {
+    content-width: self.visible-width;
+    VerticalLayout {
+        alignment: start;
+        padding: 32px;
+        spacing: 24px;
+        Entete {
+            titre: App.mineurs-titre;
+            sous-titre: App.mineurs-detail;
+            Bouton { text: App.mineurs-en-cours ? "Observation…" : "Chercher"; principal: true; enabled: !App.mineurs-en-cours; clicked => { App.chercher-mineurs(); } }
+        }
+        VerticalLayout {
+            spacing: 10px;
+            for s[i] in App.suspects: Rectangle {
+                background: T.carte;
+                border-radius: T.rayon2;
+                border-width: 1px;
+                border-color: T.trait;
+                HorizontalLayout {
+                    padding: 20px;
+                    spacing: 16px;
+                    VerticalLayout { padding-top: 6px; alignment: start; Rectangle { width: 8px; height: 8px; border-radius: 4px; background: T.niveau(s.niveau); } }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 3px;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 10px;
+                            Texte { text: s.nom; font-size: T.t3; }
+                            Texte { text: s.niveau == 3 ? "Mineur probable" : "À vérifier"; color: T.niveau(s.niveau); font-size: T.t1; }
+                        }
+                        Texte { text: s.raisons; wrap: word-wrap; }
+                        Texte { text: s.chemin; color: T.encre2; font-size: T.t1; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Bouton { text: "Voir le fichier"; clicked => { App.montrer-suspect(i); } }
+                            Bouton { text: "Arrêter"; clicked => { App.arreter-suspect(i); } }
+                        }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 8px;
+            Chiffre { text: "Ce qui est vérifié"; font-size: T.t4; }
+            for t in [
+                "Les noms des logiciels de minage connus",
+                "Les programmes lancés avec une adresse de pool",
+                "Les faux programmes Windows, rangés ailleurs que dans le dossier de Windows",
+                "Les programmes sans fenêtre qui chargent le processeur ou la carte graphique sans relâche",
+                "Les connexions vers les ports habituels des pools",
+            ]: Texte { text: t; color: T.encre2; wrap: word-wrap; }
+            Texte { text: "Seuls les programmes en cours sont vus. En cas de doute, lancer aussi une analyse complète avec l'antivirus."; wrap: word-wrap; }
+        }
+    }
+}
+
+component LignePing inherits HorizontalLayout {
+    in property <string> nom;
+    in property <[string]> v;
+    in property <bool> tete;
+    height: 40px;
+    Texte { text: root.nom; font-size: T.t3; horizontal-stretch: 1; }
+    for x in root.v: Chiffre {
+        width: 120px;
+        text: x;
+        font-size: root.tete ? T.t1 : T.t4;
+        color: root.tete ? T.encre2 : T.encre;
+        horizontal-alignment: right;
+    }
+}
+
+component PageReseau inherits ScrollView {
+  content-width: self.visible-width;
+  VerticalLayout {
+    alignment: start;
+    padding: 32px;
+    spacing: 20px;
+    Entete { titre: "Réseau"; }
+    HorizontalLayout {
+        spacing: 40px;
+        Compteur {
+            width: 270px;
+            anime: true;
+            epaisseur: 6px;
+            reguliere: false;
+            valeur: App.debit-aiguille;
+            texte: App.debit-centre;
+            unite: App.debit-envoi ? "Mb/s en envoi" : "Mb/s en réception";
+            teinte: App.debit-envoi ? T.natures[6] : T.natures[0];
+            marques: ["0", "10", "50", "100", "250", "500", "1000", "2500"];
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 18px;
+            HorizontalLayout {
+                for x in [
+                    { nom: "Réception", v: App.debit-descend, c: T.natures[0] },
+                    { nom: "Envoi", v: App.debit-monte, c: T.natures[6] },
+                    { nom: "Ping en charge", v: App.debit-ping, c: T.encre2 },
+                ]: VerticalLayout {
+                    horizontal-stretch: 1;
+                    preferred-width: 80px;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: 7px;
+                        VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 2px; background: x.c; } }
+                        Texte { text: x.nom; color: T.encre2; horizontal-stretch: 1; }
+                    }
+                    Chiffre { text: x.v; font-size: T.t4; }
+                }
+            }
+            Texte { text: App.debit-texte; color: T.encre2; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: start;
+                Bouton { text: App.debit-en-cours ? "Annuler" : "Mesurer le débit"; principal: !App.debit-en-cours; clicked => { App.mesurer-debit(); } }
+            }
+        }
+    }
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Chiffre { text: "Stabilité"; font-size: T.t4; }
+            Texte { text: App.ping-verdict; color: T.encre2; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Bouton { text: App.ping-actif ? "Arrêter le test" : "Lancer le test"; clicked => { App.basculer-ping(); } }
+        }
+    }
+    VerticalLayout {
+        vertical-stretch: 0;
+        LignePing { tete: true; v: ["Moyenne", "Pire", "Gigue", "Pertes"]; }
+        Filet {}
+        LignePing { nom: "PC vers box"; v: App.ping-box; }
+        Filet {}
+        LignePing { nom: "PC vers Internet"; v: App.ping-net; }
+        Filet {}
+    }
+    Texte {
+        text: "Gigue : écart entre deux réponses qui se suivent. C'est elle, avec les pertes, qui fait saccader un jeu en ligne. Si « PC vers box » est mauvais, le problème est chez vous (Wi-Fi, câble) ; sinon, il vient de la ligne.";
+        color: T.encre2;
+        font-size: T.t1;
+        wrap: word-wrap;
+    }
+    Texte { text: App.ping-echelle; color: T.encre2; font-size: T.t1; vertical-stretch: 0; }
+    courbe := Rectangle {
+        height: 120px;
+        background: T.carte;
+        border-radius: T.rayon;
+        clip: true;
+        // Valeur négative : réponse perdue
+        for v[i] in App.ping-courbe: Rectangle {
+            x: i * courbe.width / 120;
+            width: max(1px, courbe.width / 120 - 2px);
+            height: v < 0 ? courbe.height : max(2px, courbe.height * min(1, v));
+            y: courbe.height - self.height;
+            background: v < 0 ? T.danger.with-alpha(0.6) : T.aiguille;
+        }
+    }
+  }
+}
+
+component PageLogiciels inherits VerticalLayout {
+    padding: 32px;
+    padding-bottom: 16px;
+    spacing: 20px;
+    Entete {
+        titre: "Logiciels";
+        sous-titre: App.logiciels-resume;
+        Bouton { text: "Actualiser"; clicked => { App.lister-logiciels(); } }
+    }
+    ListView {
+        vertical-stretch: 1;
+        for l[i] in App.logiciels: Rectangle {
+            height: 52px;
+            HorizontalLayout {
+                padding-right: 16px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Texte { text: l.nom; font-size: T.t3; }
+                    Texte { text: l.editeur; color: T.encre2; font-size: T.t1; }
+                }
+                Texte { width: 84px; text: l.date; color: T.encre2; font-size: T.t1; horizontal-alignment: right; }
+                VerticalLayout {
+                    width: 130px;
+                    alignment: center;
+                    spacing: 6px;
+                    Chiffre { text: l.taille; font-size: T.t3; horizontal-alignment: right; }
+                    Rectangle {
+                        height: 5px;
+                        border-radius: 2px;
+                        background: T.creux;
+                        Rectangle { x: 0; width: parent.width * l.part; border-radius: 2px; background: T.encre3; }
+                    }
+                }
+                VerticalLayout { alignment: center; Bouton { height: 28px; text: "Désinstaller"; clicked => { App.desinstaller(i); } } }
+            }
+        }
+    }
+}
+
+// Petite fenêtre toujours visible.
+export component Widget inherits Window {
+    title: "Widget Kiloctane";
+    icon: @image-url("../assets/kiloctane.png");
+    no-frame: true;
+    always-on-top: true;
+    in property <[bool]> lignes: [true, true, true];
+    property <int> n: (lignes[1] ? 1 : 0) + (lignes[2] ? 1 : 0);
+    width: 272px;
+    height: 124px + (lignes[0] ? 20px : 0px) + (n > 0 ? 8px : 0px) + n * 21px;
+    background: T.fond;
+    default-font-family: "Segoe UI";
+    default-font-size: T.t2;
+    in property <float> cpu;
+    in property <float> gpu;
+    in property <float> ram;
+    in property <string> cpu-temp: "–";
+    in property <bool> cpu-activable;
+    callback activer();
+    in property <string> gpu-temp: "–";
+    in property <string> ram-go: "–";
+    in property <string> carte: "–";
+    in property <string> reseau: "–";
+    in property <string> ping: "–";
+    in property <bool> cpu-chaud;
+    in property <bool> gpu-chaud;
+    in property <bool> lent;
+    callback agrandir();
+    callback fermer();
+    Rectangle { border-width: 1px; border-color: T.trait; }
+    WindowMoveArea {
+        VerticalLayout {
+            padding: 12px;
+            HorizontalLayout {
+                alignment: space-between;
+                for x in [
+                    { n: "CPU", v: root.cpu, d: root.cpu-temp, chaud: root.cpu-chaud },
+                    { n: "GPU", v: root.gpu, d: root.gpu-temp, chaud: root.gpu-chaud },
+                    { n: "RAM", v: root.ram, d: root.ram-go, chaud: false },
+                ]: VerticalLayout {
+                    spacing: 2px;
+                    Anneau { width: 74px; epaisseur: 7px; part: x.v; texte: x.v < 0 ? "–" : round(x.v * 100) + ""; dessous: x.n; }
+                    if root.lignes[0]: ct := Chiffre {
+                        height: 18px;
+                        property <bool> activer: x.n == "CPU" && root.cpu-activable;
+                        text: activer ? "Activer °C" : x.d;
+                        color: activer ? T.aiguille : x.chaud ? T.danger : T.encre;
+                        horizontal-alignment: center;
+                        if ct.activer: TouchArea {
+                            mouse-cursor: pointer;
+                            accessible-role: button;
+                            accessible-label: "Activer la température du processeur";
+                            accessible-action-default => { root.activer(); }
+                            clicked => { root.activer(); }
+                        }
+                    }
+                }
+            }
+            if root.n > 0: Rectangle { height: 8px; }
+            for x[i] in [
+                { t: "VRAM", v: root.carte },
+                { t: "Réseau", v: root.reseau },
+            ]: HorizontalLayout {
+                visible: root.lignes[i + 1];
+                height: root.lignes[i + 1] ? 21px : 0px;
+                spacing: 10px;
+                Texte { width: 48px; text: x.t; color: T.encre2; font-size: T.t1; }
+                Chiffre { text: x.v; horizontal-stretch: 1; horizontal-alignment: right; }
+            }
+            HorizontalLayout {
+                height: 26px;
+                padding-top: 4px;
+                spacing: 6px;
+                Chiffre { text: "Ping " + root.ping; color: root.lent ? T.danger : T.encre2; horizontal-stretch: 1; }
+                for x[i] in ["Ouvrir", "×"]: Rectangle {
+                    width: i == 0 ? 52px : 24px;
+                    border-radius: T.rayon;
+                    background: wt.has-hover ? T.creux : transparent;
+                    accessible-role: button;
+                    accessible-label: i == 0 ? "Ouvrir Kiloctane" : "Fermer le widget";
+                    accessible-action-default => { i == 0 ? root.agrandir() : root.fermer(); }
+                    Texte { text: x; overflow: clip; }
+                    wt := TouchArea { mouse-cursor: pointer; clicked => { i == 0 ? root.agrandir() : root.fermer(); } }
+                }
+            }
+        }
+    }
+}
+
+component Reglage inherits HorizontalLayout {
+    in property <string> nom;
+    in property <string> note;
+    spacing: 20px;
+    VerticalLayout {
+        width: 250px;
+        alignment: center;
+        spacing: 2px;
+        Texte { text: root.nom; font-size: T.t3; }
+        if root.note != "": Texte { text: root.note; color: T.encre2; font-size: T.t1; wrap: word-wrap; }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        HorizontalLayout { alignment: start; spacing: 10px; @children }
+    }
+}
+
+component PageApparence inherits ScrollView {
+    content-width: self.visible-width;
+    VerticalLayout {
+        alignment: start;
+        padding: 32px;
+        spacing: 22px;
+        Entete { titre: "Apparence"; sous-titre: "Enregistré tout de suite, pour la fenêtre et le widget"; }
+        Reglage {
+            nom: "Thème";
+            Onglets { noms: ["Comme Windows", "Clair", "Sombre"]; actif: App.theme; choisir(i) => { App.choisir-theme(i); } }
+        }
+        Reglage {
+            nom: "Couleur";
+            for nom[i] in ["Orange", "Bleu", "Cyan", "Violet", "Rose"]: Rectangle {
+                width: 34px;
+                height: 34px;
+                border-radius: 17px;
+                border-width: T.accent == i || cf.has-focus ? 2px : 0px;
+                border-color: T.encre;
+                accessible-role: radio-button;
+                accessible-checkable: true;
+                accessible-checked: T.accent == i;
+                accessible-label: nom;
+                accessible-action-default => { App.choisir-accent(i); }
+                cf := FocusScope {
+                    focus-on-click: false;
+                    key-pressed(e) => {
+                        if (e.text == " " || e.text == Key.Return) { App.choisir-accent(i); return accept; }
+                        return reject;
+                    }
+                }
+                Rectangle { width: 24px; height: 24px; border-radius: 12px; background: T.accents[i]; }
+                TouchArea { mouse-cursor: pointer; clicked => { App.choisir-accent(i); } }
+            }
+        }
+        Filet {}
+        Reglage {
+            nom: "Image de fond";
+            note: App.image-nom;
+            Bouton { text: "Choisir une image"; clicked => { App.choisir-image(); } }
+            Bouton { text: "Fond d'écran Windows"; clicked => { App.fond-windows(); } }
+            if App.a-image: Bouton { text: "Retirer"; clicked => { App.retirer-image(); } }
+        }
+        if App.a-image: Reglage {
+            nom: "Visibilité";
+            note: "Limitée pour que le texte reste lisible";
+            Curseur { width: 240px; nom: "Visibilité de l'image"; minimum: 5; maximum: 50; valeur: App.visibilite; change(v) => { App.regler-visibilite(v); } }
+            Chiffre { text: App.visibilite + " %"; }
+        }
+        if App.a-image: Reglage {
+            nom: "Adoucir";
+            note: "Floute l'image pour moins de distraction";
+            Interrupteur { nom: "Adoucir l'image"; actif: App.adoucir; bascule => { App.basculer-adoucir(); } }
+        }
+        Filet {}
+        Chiffre { text: "Mise à jour"; font-size: T.t4; }
+        Reglage {
+            nom: "Kiloctane " + App.version;
+            note: App.maj-etat;
+            if App.maj-version == "": Bouton { text: App.maj-en-cours ? "Vérification…" : "Vérifier"; enabled: !App.maj-en-cours; clicked => { App.chercher-maj(); } }
+            if App.maj-version != "": Bouton { text: App.maj-en-cours ? "Téléchargement…" : "Passer à la version " + App.maj-version; principal: true; enabled: !App.maj-en-cours; clicked => { App.installer-maj(); } }
+        }
+        Reglage {
+            nom: "Vérification automatique";
+            note: "Une fois par jour, à l'ouverture. Demande seulement le numéro de la dernière version à GitHub.";
+            Interrupteur { nom: "Vérifier les mises à jour automatiquement"; actif: App.maj-auto; bascule => { App.basculer-maj-auto(); } }
+        }
+        Filet {}
+        HorizontalLayout {
+            spacing: 16px;
+            Chiffre { text: "Widget"; font-size: T.t4; horizontal-stretch: 1; }
+            Bouton { text: "Ouvrir le widget"; clicked => { App.ouvrir-widget(); } }
+        }
+        Rectangle {
+            background: T.carte;
+            border-radius: T.rayon;
+            HorizontalLayout {
+                padding: 16px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    Texte { text: "Température du processeur"; font-size: T.t3; }
+                    Texte { text: App.capteur-etat; color: T.encre2; wrap: word-wrap; }
+                }
+                VerticalLayout { alignment: center; Bouton { text: App.capteur ? "Désactiver" : "Activer"; principal: !App.capteur; enabled: !App.capteur-occupe; clicked => { App.basculer-capteur(); } } }
+            }
+        }
+        for x[i] in [
+            { n: "Températures et RAM", d: "Processeur, carte graphique et mémoire utilisée" },
+            { n: "Carte graphique et fréquence", d: "Mémoire vidéo et vitesse du processeur" },
+            { n: "Réseau", d: "Vitesse reçue et envoyée en ce moment" },
+        ]: Reglage {
+            nom: x.n;
+            note: x.d;
+            Interrupteur { nom: x.n; actif: App.widget-lignes[i]; bascule => { App.basculer-ligne(i); } }
+        }
+        Reglage {
+            nom: "Opacité";
+            Curseur { width: 240px; nom: "Opacité du widget"; minimum: 40; maximum: 100; valeur: App.widget-opacite; change(v) => { App.regler-opacite(v); } }
+            Chiffre { text: App.widget-opacite + " %"; }
+        }
+        Reglage {
+            nom: "Ouvrir avec Windows";
+            note: App.installe ? "" : "Installer d'abord Kiloctane sur ce PC";
+            Interrupteur { nom: "Ouvrir le widget avec Windows"; actif: App.widget-auto; enabled: App.installe; bascule => { App.basculer-widget-auto(); } }
+        }
+        Filet {}
+        Reglage {
+            nom: "À propos";
+            note: "Interface faite avec Slint, icônes Lucide, modules PawnIO";
+            Bouton { text: "Voir les licences"; clicked => { App.licences(); } }
+        }
+    }
+}
+
+export component Fenetre inherits Window {
+    title: "Kiloctane";
+    icon: @image-url("../assets/kiloctane.png");
+    preferred-width: 1180px;
+    preferred-height: 760px;
+    min-width: 1040px;
+    min-height: 640px;
+    background: T.fond;
+    default-font-family: "Segoe UI";
+    default-font-size: T.t2;
+
+    if App.a-image: Image {
+        width: 100%;
+        height: 100%;
+        source: App.image;
+        image-fit: cover;
+        // Une image claire en thème sombre, ou l'inverse, mange le texte : on la montre moins.
+        Rectangle { background: T.fond.with-alpha(1 - App.visibilite / 100 * (1 - 0.6 * (T.dark ? App.image-clarte : 1 - App.image-clarte))); }
+    }
+    property <int> page: App.page;
+    property <bool> basse: self.height < 730px;
+    init => { App.serre = basse; }
+    changed basse => { App.serre = basse; }
+    // La recherche prend le clavier elle-même ; ailleurs il revient à la fenêtre, pour Ctrl+K.
+    changed page => { if (page != 9) { clavier.focus(); } }
+    forward-focus: clavier;
+    clavier := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.modifiers.control && (e.text == "k" || e.text == "f") && !App.demande) { App.ouvrir-page(9); return accept; }
+            return reject;
+        }
+    HorizontalLayout {
+        Rectangle {
+            width: 232px;
+            background: T.cote;
+            VerticalLayout {
+                padding-top: 20px;
+                padding-bottom: 16px;
+                HorizontalLayout {
+                    padding-left: 34px;
+                    height: 28px;
+                    spacing: 10px;
+                    VerticalLayout { alignment: center; Icone { width: 20px; height: 20px; trace: "m12 14 4-4 M3.34 19a10 10 0 1 1 17.32 0"; teinte: T.aiguille; } }
+                    Chiffre { text: "Kiloctane"; font-size: T.t4; horizontal-stretch: 1; }
+                }
+                Rectangle { height: 16px; }
+                Rectangle {
+                    height: 36px;
+                    cherche := Rectangle {
+                        x: 24px; width: parent.width - 36px;
+                        border-radius: T.rayon;
+                        border-width: 1px;
+                        border-color: App.page == 9 ? T.aiguille : T.trait;
+                        background: T.fond;
+                        accessible-role: button;
+                        accessible-label: "Trouver un fichier";
+                        accessible-action-default => { App.ouvrir-page(9); }
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 8px;
+                            spacing: 10px;
+                            VerticalLayout { alignment: center; Icone { trace: "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M21 21l-4.3-4.3"; } }
+                            Texte { text: "Trouver"; color: T.encre2; horizontal-stretch: 1; }
+                            VerticalLayout { alignment: center; Touche { text: "Ctrl K"; } }
+                        }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.ouvrir-page(9); } }
+                    }
+                }
+                Groupe { text: "Mon PC"; }
+                Entree { text: "Santé"; page: 0; trace: "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"; }
+                Entree { text: "Ressources"; page: 2; trace: "M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"; }
+                Entree { text: "Réseau"; page: 5; trace: "M12 20h.01 M2 8.82a15 15 0 0 1 20 0 M5 12.859a10 10 0 0 1 14 0 M8.5 16.429a5 5 0 0 1 7 0"; }
+                Groupe { text: "Faire de la place"; }
+                Entree { text: "Espace disque"; page: 1; trace: "M22 12H2 M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z M6 16h.01 M10 16h.01"; }
+                Entree { text: "Nettoyage"; page: 4; trace: "M3 6h18 M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6 M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"; }
+                Entree { text: "Logiciels"; page: 7; trace: "M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z M12 22V12 M3.3 7l7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"; }
+                Groupe { text: "Outils"; }
+                Entree { text: "Texte à l'écran"; page: 10; trace: "M3 7V5a2 2 0 0 1 2-2h2 M17 3h2a2 2 0 0 1 2 2v2 M21 17v2a2 2 0 0 1-2 2h-2 M7 21H5a2 2 0 0 1-2-2v-2 M7 8h8 M7 12h10 M7 16h6"; }
+                Entree { text: "Démarrage"; page: 3; trace: "M12 2v10 M18.4 6.6a9 9 0 1 1-12.77.04"; }
+                Entree { text: "Mineurs crypto"; page: 6; trace: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"; }
+                Rectangle { vertical-stretch: 1; }
+                if App.maj-version != "": Entree { text: "Version " + App.maj-version + " disponible"; clicked => { App.installer-maj(); } trace: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0 -20 M16 12l-4-4-4 4 M12 16V8"; }
+                Entree { text: "Apparence"; page: 8; trace: "M20 7h-9 M14 17H5 M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M4 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"; }
+                Entree { text: "Passer en widget"; clicked => { App.ouvrir-widget(); } trace: "M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4 M14 13h6a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z"; }
+                if !App.installe: Entree { text: "Installer sur ce PC"; clicked => { App.installer(); } trace: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3"; }
+                HorizontalLayout { height: 24px; padding-left: 34px; Texte { text: App.admin ? "Mode administrateur" : "Mode standard"; color: T.encre3; font-size: T.t1; } }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            if App.page == 0: PageSante { }
+            if App.page == 1 && !App.analyse && !App.resultat: ChoixDisque { }
+            if App.page == 1 && App.analyse: Analyse { }
+            if App.page == 1 && !App.analyse && App.resultat: Resultat { }
+            if App.page == 2: PageRessources { }
+            if App.page == 3: PageDemarrage { }
+            if App.page == 4: PageNettoyage { }
+            if App.page == 5: PageReseau { }
+            if App.page == 6: PageMineurs { }
+            if App.page == 7: PageLogiciels { }
+            if App.page == 8: PageApparence { }
+            if App.page == 9: PageRecherche { }
+            if App.page == 10: PageTexte { }
+            if App.message != "": Panneau {
+                y: parent.height - self.height - 16px;
+                height: 40px;
+                width: min(parent.width - 64px, avis.preferred-width);
+                background: T.dark ? #323236 : #ffffff;
+                avis := HorizontalLayout { padding-left: 16px; padding-right: 16px; Texte { text: App.message; } }
+                TouchArea { clicked => { App.message = ""; } }
+            }
+        }
+    }
+    }
+
+    if App.demande: Rectangle {
+        background: #000000a0;
+        TouchArea { } // bloque ce qui est dessous
+        FocusScope {
+            init => { self.focus(); }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) { App.demande = false; return accept; }
+                return reject;
+            }
+        }
+        Rectangle {
+            width: 520px;
+            height: boite.preferred-height;
+            background: T.plan;
+            border-radius: T.rayon2;
+            border-width: 1px;
+            border-color: T.trait;
+            accessible-role: groupbox;
+            accessible-label: App.demande-titre;
+            boite := VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                Chiffre { text: App.demande-titre; font-size: T.t4; wrap: word-wrap; }
+                Texte { text: App.demande-texte; color: T.encre2; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Bouton { text: App.demande-action == "" ? "Fermer" : "Annuler"; clicked => { App.demande = false; } }
+                    if App.demande-autre != "": Bouton { text: App.demande-autre; clicked => { App.demande = false; App.confirmer-autre(); } }
+                    if App.demande-action != "": Bouton { text: App.demande-action; principal: true; clicked => { App.demande = false; App.confirmer(); } }
+                }
+            }
+        }
+    }
+}

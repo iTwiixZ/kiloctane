@@ -1,0 +1,4 @@
+# CRT liée en statique : l'exe tourne sur un PC sans « Visual C++ Redistributable ».
+# DEPENDENTLOADFLAG : les DLL viennent de System32, jamais du dossier où l'exe a été téléchargé.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/DEPENDENTLOADFLAG:0x800"]

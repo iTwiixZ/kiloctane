@@ -1,0 +1,497 @@
+import { Palette } from "std-widgets.slint";
+
+// Couleurs par fonction ; suit le thème clair ou sombre de Windows.
+export global T {
+    // Couleur de fond du style : elle suit Windows, ou le thème imposé.
+    out property <bool> dark: Palette.background == #1c1c1c;
+    public function appliquer(mode: int) {
+        Palette.color-scheme = mode == 1 ? ColorScheme.light : mode == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    }
+    in property <int> accent;
+    in property <bool> image; // une image est affichée derrière
+    out property <[color]> accents: dark
+        ? [#ff8a3d, #5aa9ff, #35c8d6, #a993ff, #ff7fb0]
+        : [#bf4a00, #1b64be, #0b7285, #5b3fd0, #b82a68];
+    out property <color> carte: image ? plan.with-alpha(0.78) : plan;
+    out property <color> cote: image ? menu.with-alpha(0.82) : menu;
+    // Trois plans du plus profond au plus proche, tous neutres : la couleur est réservée à ce qui a un sens.
+    out property <color> menu: dark ? #0f0f10 : #eeeeec;
+    out property <color> fond: dark ? #151516 : #f7f7f6;
+    out property <color> plan: dark ? #1c1c1e : #ffffff;
+    out property <color> creux: dark ? #2a2a2d : #e6e6e4;
+    out property <color> trait: encre.with-alpha(dark ? 0.09 : 0.12);
+    out property <color> encre: dark ? #ededea : #1a1a1b;
+    out property <color> encre2: dark ? #b2b2b5 : #505055;
+    out property <color> encre3: dark ? #929297 : #66666c; // légendes seulement
+    out property <color> aiguille: accents[accent];
+    out property <color> sur-aiguille: dark ? #1c1d1f : #ffffff;
+    out property <color> bon: dark ? #5dbb84 : #23734a;
+    out property <color> attention: dark ? #e8b339 : #8f6200;
+    out property <color> danger: dark ? #ff6b63 : #b9271f;
+
+    // Natures de fichiers : ordre fixe, contrôlé pour les daltoniens. Le dernier est « Autre ».
+    out property <[color]> natures: dark
+        ? [#338ced, #e76624, #00a888, #d28e05, #e24d8b, #0aac23, #9887ef, #7b7871]
+        : [#257de0, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2, #8d8a82];
+    // Remplissage : neutre tant que tout va bien, puis jaune, puis rouge.
+    public pure function plein(v: float) -> color {
+        v >= 0.9 ? danger : v >= 0.75 ? attention : encre2
+    }
+
+    out property <string> titre: "Bahnschrift";
+    out property <length> t1: 13px;
+    out property <length> t2: 14px;
+    out property <length> t3: 16px;
+    out property <length> t4: 20px;
+    out property <length> t5: 32px;
+    out property <length> rayon: 8px;
+    out property <length> rayon2: 12px; // panneaux
+
+    // 0 bon, 1 inconnu, 2 attention, 3 danger
+    public pure function niveau(n: int) -> color {
+        n == 0 ? bon : n == 2 ? attention : n == 3 ? danger : encre2
+    }
+    public pure function mot(n: int) -> string {
+        n == 0 ? "Bon" : n == 2 ? "À surveiller" : n == 3 ? "Urgent" : "Inconnu"
+    }
+}
+
+export component Texte inherits Text {
+    color: T.encre;
+    font-size: T.t2;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component Chiffre inherits Texte {
+    font-family: T.titre;
+}
+
+export component Bouton inherits Rectangle {
+    in property <string> text;
+    in property <string> nom: text; // lu par les lecteurs d'écran
+    in property <bool> principal;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    accessible-role: button;
+    accessible-label: nom;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+
+    height: 32px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: T.rayon;
+    border-width: fs.has-focus ? 2px : principal ? 0px : 1px;
+    border-color: fs.has-focus ? T.encre : T.trait;
+    opacity: enabled ? 1 : 0.45;
+    background: principal ? (ta.has-hover && enabled ? T.aiguille.mix(T.encre, 85%) : T.aiguille) : (ta.has-hover && enabled ? T.creux : T.creux.with-alpha(0.45));
+    animate background { duration: 140ms; easing: ease-out; }
+
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        Texte {
+            text: root.text;
+            overflow: clip;
+            color: root.principal ? T.sur-aiguille : T.encre;
+            horizontal-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// La signature de l'outil : une règle graduée avec son aiguille.
+export component Regle inherits Rectangle {
+    in property <float> valeur; // 0 à 1
+    in property <color> teinte: T.aiguille;
+    height: 16px;
+    vertical-stretch: 0;
+    property <float> v: max(0, min(1, valeur));
+
+    Rectangle {
+        y: 0; height: 6px;
+        background: T.creux;
+        Rectangle { x: 0; width: parent.width * root.v; background: root.teinte; }
+    }
+    for i in 11: Rectangle {
+        x: min(root.width - 1px, i * root.width / 10);
+        y: 9px;
+        width: 1px;
+        height: mod(i, 5) == 0 ? 6px : 3px;
+        background: T.encre2.with-alpha(0.55);
+    }
+    Rectangle {
+        x: max(0px, min(root.width - 2px, root.width * root.v - 1px));
+        y: 0; width: 2px; height: 12px;
+        background: T.encre;
+    }
+}
+
+export component Interrupteur inherits Rectangle {
+    in property <bool> actif;
+    in property <bool> enabled: true;
+    in property <string> nom;
+    callback bascule;
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: actif;
+    accessible-label: nom;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (root.enabled) { root.bascule(); } }
+
+    width: 38px;
+    height: 20px;
+    border-radius: 10px;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: T.encre;
+    background: actif ? T.aiguille : T.creux;
+    opacity: enabled ? 1 : 0.45;
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.bascule(); return accept; }
+            return reject;
+        }
+    }
+    Rectangle {
+        x: root.actif ? root.width - self.width - 4px : 4px;
+        width: 12px; height: 12px; border-radius: 6px;
+        background: root.actif ? T.sur-aiguille : T.encre2;
+    }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.bascule(); } }
+}
+
+export component Entete inherits HorizontalLayout {
+    in property <string> titre;
+    in property <string> sous-titre;
+    spacing: 8px;
+    vertical-stretch: 0;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 4px;
+        Chiffre { text: root.titre; font-size: T.t5; }
+        if root.sous-titre != "": Texte { text: root.sous-titre; color: T.encre2; }
+    }
+    VerticalLayout {
+        alignment: start;
+        HorizontalLayout { spacing: 8px; @children }
+    }
+}
+
+// Portion de cercle ; 0° à droite, sens des aiguilles d'une montre.
+component Arc inherits Path {
+    in property <float> depart: 150;
+    in property <float> etendue: 240;
+    in property <float> part: 1;
+    in property <float> rayon: 44;
+    property <float> p: max(0, min(0.9999, part));
+    property <angle> fin: (depart + etendue * p) * 1deg;
+    viewbox-width: 100;
+    viewbox-height: 100;
+    fill: transparent;
+    visible: p > 0.002;
+    MoveTo { x: 50 + root.rayon * cos(root.depart * 1deg); y: 50 + root.rayon * sin(root.depart * 1deg); }
+    ArcTo {
+        radius-x: root.rayon; radius-y: root.rayon;
+        sweep: true;
+        large-arc: root.etendue * root.p > 180;
+        x: 50 + root.rayon * cos(root.fin);
+        y: 50 + root.rayon * sin(root.fin);
+    }
+}
+
+// Cadran à aiguille : graduations fixes, aiguille de la couleur choisie, chiffre sous le pivot.
+export component Compteur inherits Rectangle {
+    in property <float> valeur; // 0 à 1
+    in property <string> texte;
+    in property <string> unite;
+    in property <[string]> marques; // réparties régulièrement
+    in property <color> teinte: T.encre2; // partie parcourue
+    in property <bool> anime: true;
+    in property <length> epaisseur: 4px;
+    in property <bool> reguliere: true; // faux : une graduation par marque
+    property <float> v: max(0, min(1, valeur));
+    property <angle> a: (150 + 240 * v) * 1deg;
+    animate v { duration: anime ? 240ms : 0ms; easing: ease-out; }
+    height: self.width;
+    accessible-role: text;
+    accessible-label: texte + " " + unite;
+
+    if root.reguliere: Path { // une graduation tous les 2,5 %
+        width: 100%; height: 100%; viewbox-width: 100; viewbox-height: 100;
+        stroke: T.encre3.with-alpha(0.55); stroke-width: 1px;
+        commands: "M12.54 66.68L9.35 68.10M11.01 62.67L7.68 63.75M9.90 58.52L6.47 59.25M9.22 54.29L5.74 54.65M9.22 45.71L5.74 45.35M9.90 41.48L6.47 40.75M11.01 37.33L7.68 36.25M12.54 33.32L9.35 31.90M16.83 25.90L14.00 23.84M19.53 22.57L16.93 20.22M22.57 19.53L20.22 16.93M25.90 16.83L23.84 14.00M33.32 12.54L31.90 9.35M37.33 11.01L36.25 7.68M41.48 9.90L40.75 6.47M45.71 9.22L45.35 5.74M54.29 9.22L54.65 5.74M58.52 9.90L59.25 6.47M62.67 11.01L63.75 7.68M66.68 12.54L68.10 9.35M74.10 16.83L76.16 14.00M77.43 19.53L79.78 16.93M80.47 22.57L83.07 20.22M83.17 25.90L86.00 23.84M87.46 33.32L90.65 31.90M88.99 37.33L92.32 36.25M90.10 41.48L93.53 40.75M90.78 45.71L94.26 45.35M90.78 54.29L94.26 54.65M90.10 58.52L93.53 59.25M88.99 62.67L92.32 63.75M87.46 66.68L90.65 68.10";
+    }
+    if root.reguliere: Path {
+        width: 100%; height: 100%; viewbox-width: 100; viewbox-height: 100;
+        stroke: T.encre2; stroke-width: 2px;
+        commands: "M17.09 69.00L11.46 72.25M12.00 50.00L5.50 50.00M17.09 31.00L11.46 27.75M31.00 17.09L27.75 11.46M50.00 12.00L50.00 5.50M69.00 17.09L72.25 11.46M82.91 31.00L88.54 27.75M88.00 50.00L94.50 50.00M82.91 69.00L88.54 72.25";
+    }
+    Arc { width: 100%; height: 100%; rayon: 47.5; stroke: T.creux; stroke-width: root.epaisseur; }
+    Arc { width: 100%; height: 100%; rayon: 47.5; stroke: root.teinte; stroke-width: root.epaisseur; part: root.v; }
+    for m[i] in root.marques: Texte {
+        property <angle> b: (150 + 240 * i / (root.marques.length - 1)) * 1deg;
+        x: root.width * (0.5 + 0.30 * cos(b)) - self.width / 2;
+        y: root.height * (0.5 + 0.30 * sin(b)) - self.height / 2;
+        text: m;
+        color: T.encre3;
+        font-size: T.t1;
+        overflow: clip;
+    }
+    if !root.reguliere: Rectangle {
+        for m[i] in root.marques: Path {
+            property <angle> b: (150 + 240 * i / (root.marques.length - 1)) * 1deg;
+            width: 100%; height: 100%; viewbox-width: 100; viewbox-height: 100;
+            stroke: T.encre2; stroke-width: 2px;
+            MoveTo { x: 50 + 40 * cos(b); y: 50 + 40 * sin(b); }
+            LineTo { x: 50 + 44.5 * cos(b); y: 50 + 44.5 * sin(b); }
+        }
+    }
+    Path {
+        width: 100%; height: 100%;
+        viewbox-width: 100; viewbox-height: 100;
+        stroke: T.aiguille;
+        stroke-width: 2.5px;
+        stroke-line-cap: round;
+        MoveTo { x: 50 - 7 * cos(root.a); y: 50 - 7 * sin(root.a); }
+        LineTo { x: 50 + (root.reguliere ? 36 : 25) * cos(root.a); y: 50 + (root.reguliere ? 36 : 25) * sin(root.a); }
+    }
+    Rectangle { width: root.width * 9%; height: self.width; border-radius: self.width / 2; background: T.encre; }
+    Chiffre { y: root.height * 0.66; width: 100%; text: root.texte; font-size: max(20px, root.width * 0.15); horizontal-alignment: center; }
+    Texte { y: root.height * 0.83; width: 100%; text: root.unite; color: T.encre2; font-size: T.t1; horizontal-alignment: center; }
+}
+
+// Anneau de remplissage avec un texte au centre.
+export component Anneau inherits Rectangle {
+    in property <float> part;
+    in property <color> teinte: T.plein(part);
+    in property <string> texte;
+    in property <string> dessous;
+    in property <length> epaisseur: 10px;
+    height: self.width;
+    accessible-role: text;
+    accessible-label: texte + " " + dessous;
+    Arc { width: 100%; height: 100%; depart: -90; etendue: 360; stroke: T.creux; stroke-width: root.epaisseur; }
+    Arc { width: 100%; height: 100%; depart: -90; etendue: 360; part: root.part; stroke: root.teinte; stroke-width: root.epaisseur; }
+    VerticalLayout {
+        alignment: center;
+        Chiffre { text: root.texte; font-size: root.width * 0.22; horizontal-alignment: center; }
+        if root.dessous != "": Texte { text: root.dessous; color: T.encre2; font-size: T.t1; horizontal-alignment: center; }
+    }
+}
+
+// La règle graduée, à faire glisser.
+export component Curseur inherits Rectangle {
+    in property <string> nom;
+    in property <int> minimum;
+    in property <int> maximum;
+    in property <int> valeur;
+    in property <bool> enabled: true;
+    callback change(int);
+    function aller(v: int) { if (root.enabled) { root.change(max(minimum, min(maximum, v))); } }
+    accessible-role: slider;
+    accessible-label: nom;
+    accessible-value: valeur;
+    accessible-value-minimum: minimum;
+    accessible-value-maximum: maximum;
+    accessible-value-step: 5;
+    accessible-action-increment => { root.aller(root.valeur + 5); }
+    accessible-action-decrement => { root.aller(root.valeur - 5); }
+    height: 26px;
+    opacity: enabled ? 1 : 0.45;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: T.encre;
+    border-radius: T.rayon;
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow || e.text == Key.DownArrow) { root.aller(root.valeur - 5); return accept; }
+            if (e.text == Key.RightArrow || e.text == Key.UpArrow) { root.aller(root.valeur + 5); return accept; }
+            return reject;
+        }
+    }
+    Regle { x: 4px; width: parent.width - 8px; valeur: (root.valeur - root.minimum) / (root.maximum - root.minimum); }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: ew-resize;
+        function suivre() { root.aller(round((root.minimum + (root.maximum - root.minimum) * (self.mouse-x - 4px) / (self.width - 8px)) / 5) * 5); }
+        moved => { self.suivre(); }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { self.suivre(); } }
+    }
+}
+
+// Icône au trait (tracés lucide, licence ISC).
+export component Icone inherits Rectangle {
+    in property <string> trace;
+    in property <color> teinte: T.encre2;
+    width: 18px;
+    height: 18px;
+    Path {
+        width: 100%; height: 100%;
+        viewbox-width: 24; viewbox-height: 24;
+        fill: transparent;
+        stroke: root.teinte;
+        stroke-width: 1.5px;
+        stroke-line-cap: round;
+        commands: root.trace;
+    }
+}
+
+export component Panneau inherits Rectangle {
+    background: T.carte;
+    border-radius: T.rayon2;
+    border-width: 1px;
+    border-color: T.trait;
+}
+
+export component Filet inherits Rectangle { height: 1px; background: T.trait; vertical-stretch: 0; }
+
+// Touche de clavier.
+export component Touche inherits Rectangle {
+    in property <string> text;
+    height: 20px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: T.trait;
+    background: T.creux.with-alpha(0.6);
+    HorizontalLayout { padding-left: 6px; padding-right: 6px; Texte { text: root.text; font-size: T.t1; color: T.encre2; overflow: clip; } }
+}
+
+// Choix entre quelques vues.
+export component Onglets inherits Rectangle {
+    in property <[string]> noms;
+    in property <int> actif;
+    callback choisir(int);
+    height: 36px;
+    vertical-stretch: 0;
+    horizontal-stretch: 0;
+    border-radius: T.rayon;
+    background: T.creux.with-alpha(0.55);
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 2px;
+        for nom[i] in root.noms: Rectangle {
+            border-radius: 5px;
+            background: root.actif == i ? (T.dark ? #3a3a3e : #ffffff) : ta.has-hover ? T.creux : transparent;
+            border-width: fs.has-focus ? 2px : 0px;
+            border-color: T.encre;
+            accessible-role: tab;
+            accessible-label: nom;
+            accessible-item-selected: root.actif == i;
+            accessible-action-default => { root.choisir(i); }
+            fs := FocusScope {
+                focus-on-click: false;
+                key-pressed(e) => {
+                    if (e.text == " " || e.text == Key.Return) { root.choisir(i); return accept; }
+                    return reject;
+                }
+            }
+            HorizontalLayout { padding-left: 12px; padding-right: 12px; Texte { text: nom; color: root.actif == i ? T.encre : T.encre2; overflow: clip; } }
+            ta := TouchArea { mouse-cursor: pointer; clicked => { root.choisir(i); } }
+        }
+    }
+}
+
+// Jauge plate graduée, de vide à plein.
+export component Plein inherits Rectangle {
+    in property <float> part;
+    in property <color> teinte: T.plein(part);
+    in property <bool> graduee: true;
+    height: graduee ? 16px : 4px;
+    vertical-stretch: 0;
+    Rectangle {
+        y: 0; height: root.graduee ? 8px : 4px; border-radius: 2px; background: T.creux; clip: true;
+        Rectangle { x: 0; width: parent.width * max(0, min(1, root.part)); background: root.teinte; }
+    }
+    if root.graduee: Rectangle {
+        y: 11px; height: 5px;
+        for i in 21: Rectangle { x: min(parent.width - 1px, i * parent.width / 20); y: 0; width: 1px; height: mod(i, 5) == 0 ? 5px : 3px; background: T.encre3.with-alpha(0.6); }
+    }
+}
+
+// Cadran d'état : vert, jaune, rouge, et l'aiguille sur le plus grave.
+export component Etat inherits Rectangle {
+    in property <int> niveau; // 0 bon, 2 attention, 3 danger
+    in property <bool> attente;
+    width: 104px;
+    height: 64px;
+    property <float> v: attente ? 0 : niveau == 3 ? 0.86 : niveau == 2 ? 0.52 : 0.16;
+    property <angle> a: (180 + 180 * v) * 1deg;
+    animate v { duration: 400ms; easing: ease-out; }
+    Rectangle {
+        y: 0; width: 104px; height: 104px;
+        for z in [{ d: 180, e: 62, c: T.bon }, { d: 248, e: 52, c: T.attention }, { d: 306, e: 54, c: T.danger }]: Arc {
+            width: 100%; height: 100%; depart: z.d; etendue: z.e; rayon: 46; stroke: root.attente ? T.creux : z.c; stroke-width: 5px;
+        }
+        Path {
+            width: 100%; height: 100%; viewbox-width: 100; viewbox-height: 100;
+            stroke: T.encre; stroke-width: 3px; stroke-line-cap: round;
+            MoveTo { x: 50; y: 50; }
+            LineTo { x: 50 + 34 * cos(root.a); y: 50 + 34 * sin(root.a); }
+        }
+        Rectangle { width: 10px; height: 10px; border-radius: 5px; background: T.encre; }
+    }
+}
+
+// Champ de saisie. Haut, bas et Échap remontent à la page.
+export component Champ inherits Rectangle {
+    in property <string> indication;
+    in-out property <string> texte <=> ti.text;
+    callback change(string);
+    callback valide();
+    callback bouge(int);
+    public function viser() { ti.focus(); ti.select-all(); }
+    height: 48px;
+    vertical-stretch: 0;
+    border-radius: T.rayon;
+    border-width: ti.has-focus ? 2px : 1px;
+    border-color: ti.has-focus ? T.aiguille : T.trait;
+    background: T.carte;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Icone { trace: "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M21 21l-4.3-4.3"; } }
+        Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+            if ti.text == "": Texte { x: 0; width: parent.width; text: root.indication; color: T.encre3; font-size: T.t3; }
+            ti := TextInput {
+                x: 0;
+                width: parent.width;
+                height: parent.height;
+                vertical-alignment: center;
+                single-line: true;
+                font-size: T.t3;
+                color: T.encre;
+                selection-background-color: T.aiguille;
+                selection-foreground-color: T.sur-aiguille;
+                accessible-label: root.indication;
+                edited => { root.change(self.text); }
+                accepted => { root.valide(); }
+                key-pressed(e) => {
+                    if (e.text == Key.DownArrow) { root.bouge(1); return accept; }
+                    if (e.text == Key.UpArrow) { root.bouge(-1); return accept; }
+                    if (e.text == Key.Escape && self.text != "") { self.text = ""; root.change(""); return accept; }
+                    return reject;
+                }
+            }
+        }
+    }
+}
