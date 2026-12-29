@@ -18,7 +18,8 @@ jobs:
         run: |
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           grep -Fqx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
-      - run: cargo test --locked --profile essai -- update:: search:: remove:: clean:: win:: scan:: ocr:: measures::tests::trous courbe
+      - run: |
+          cargo test --locked --profile essai -- update:: search:: remove:: clean:: win:: scan:: ocr:: measures::tests::trous courbe
       - run: cargo build --locked --release
       - name: Publier
         shell: bash
